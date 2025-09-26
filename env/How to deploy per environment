@@ -1,0 +1,58 @@
+# DEV
+terraform init
+terraform plan  -var-file="envs/dev.tfvars"
+terraform apply -var-file="envs/dev.tfvars"
+
+# TEST
+terraform plan  -var-file="envs/test.tfvars"
+terraform apply -var-file="envs/test.tfvars"
+
+# PROD
+terraform plan  -var-file="envs/prod.tfvars"
+terraform apply -var-file="envs/prod.tfvars"
+
+
+(Optional) If you prefer workspaces:
+
+terraform workspace new dev
+terraform workspace select dev
+terraform apply -var-file="envs/dev.tfvars"
+
+
+
+(Optional) Attach EC2 instances to the ALB Target Group
+
+If you want the root to attach instances after both modules exist:
+
+# In root main.tf, after modules:
+resource "aws_lb_target_group_attachment" "app" {
+  for_each         = toset(module.ec2.instance_ids)
+  target_group_arn = module.alb.tg_arn
+  target_id        = each.value
+  port             = var.alb_target_port
+}
+
+
+Common tweaks
+
+AMI: Update ami_id to your region’s latest hardened image (AL2023, CIS, or a Packer AMI).
+
+NAT costs: Switch to one NAT gateway per AZ for higher resiliency (update module to loop NATs), or set enable_nat = false and give instances SSM + VPC endpoints instead of Internet egress.
+
+HTTPS: Set alb_enable_https = true and provide an ACM cert in the same region.
+
+Name rules: Avoid security group names starting with sg-—AWS reserves that prefix.
+
+
+
+Quick notes
+
+Update each env’s ami_id to your region’s latest hardened AMI (e.g., AL2023).
+
+For HTTPS: set alb_enable_https=true and paste your ACM cert ARN (same region).
+
+Security groups avoid the sg- name prefix (AWS reserves it).
+
+Scaling policy included: target-tracking at ~50% CPU (tweak in modules/ec2_asg/main.tf).
+
+Want me to add VPC endpoints/SSM (to go NAT-less), per-AZ NATs for HA, or an RDS module next?
